@@ -18,13 +18,13 @@ run: build
 	 cabal run
 
 include testing.mk
-test: build vm
+test:
 	$(MAKE) test_all
 
 vm:
 	$(MAKE) -C vm
 
-test_clean:
+clean:
 	find tests/ok/ \( -name "*.actual*" -o -name "*.bc" -o -name "*.check*" -o -name "*.c" -o -name "*.bin" \) -exec rm {} \;
 	@echo "Se eliminaron los archivos complementarios de test."
 

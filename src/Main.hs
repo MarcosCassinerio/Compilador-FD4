@@ -99,7 +99,6 @@ handleDecl d = do
         case m of
           Typecheck -> do
               f <- getLastFile
-              printFD4 ("Chequeando tipos de "++f)
               td <- typecheckDecl d
               addDecl td
               ppterm <- ppDecl td
