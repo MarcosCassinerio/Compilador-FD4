@@ -7,11 +7,9 @@ Copyright   : (c) Mauro Jaskelioff, Guido Martínez, 2020.
 License     : GPL-3
 Maintainer  : mauro@fceia.unr.edu.ar
 Stability   : experimental
-
 -}
 
 module Main where
-
 
 import Control.Monad.Trans
 import Data.Char ( isSpace )
@@ -31,9 +29,6 @@ import PPrint ( ppDecl )
 import MonadFD4
 import TypeChecker ( tcDecl )
 
-
-
-
 -- | Parser de banderas
 parseMode :: Parser (Mode,Bool)
 parseMode = (,) <$>
@@ -52,7 +47,7 @@ main = execParser opts >>= go
     opts = info (parseArgs <**> helper)
       ( fullDesc
      <> progDesc "Compilador de FD4"
-     <> header "Compilador de FD4 de la materia Compiladores 2022" )
+     <> header "Compilador de FD4 de la materia Compiladores 2025" )
 
     go :: (Mode,Bool,[FilePath]) -> IO ()
     go (m,opt, files) =

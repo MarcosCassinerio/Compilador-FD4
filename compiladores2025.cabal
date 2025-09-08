@@ -1,6 +1,6 @@
 cabal-version:      2.4
 name:               compiladores2025
-version:            0.1.0.2023
+version:            0.2.0.2025
 
 -- A short (one-line) description of the package.
 synopsis:           Código fuente para la materia Compiladores (FCEIA/UNR)
@@ -55,7 +55,6 @@ executable compiladores2025
         , exceptions
         , extra
         , filepath
-        , haskeline
         , mtl
         , optparse-applicative
         , parsec
