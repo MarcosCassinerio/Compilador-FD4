@@ -70,7 +70,6 @@ loadFile f = do
                (\e -> do let err = show (e :: IOException)
                          hPutStrLn stderr ("No se pudo abrir el archivo " ++ filename ++ ": " ++ err)
                          return "")
-    setLastFile filename
     parseIO filename program x
 
 compileFile ::  MonadFD4 m => FilePath -> m ()
@@ -93,7 +92,6 @@ handleDecl d = do
         m <- getMode
         case m of
           Typecheck -> do
-              f <- getLastFile
               td <- typecheckDecl d
               addDecl td
               ppterm <- ppDecl td

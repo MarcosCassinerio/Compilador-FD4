@@ -11,11 +11,7 @@ module Global where
 
 import Lang
 
-data GlEnv = GlEnv {
-  lfile :: String,      -- ^ Último archivo cargado.
-  cantDecl :: Int,      -- ^ Cantidad de declaraciones desde la última carga
-  glb :: [Decl TTerm]  -- ^ Entorno con declaraciones globales
-}
+newtype GlEnv = GlEnv {glb :: [Decl TTerm]}
 
 -- ^ Entorno de tipado de declaraciones globales
 tyEnv :: GlEnv ->  [(Name,Ty)]
@@ -34,4 +30,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv "" 0 []
+initialEnv = GlEnv  []

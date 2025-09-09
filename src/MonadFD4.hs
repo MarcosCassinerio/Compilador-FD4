@@ -22,8 +22,6 @@ module MonadFD4 (
   lookupDecl,
   lookupTy,
   printFD4,
-  setLastFile,
-  getLastFile,
   getMode,
   getOpt,
   failPosFD4,
@@ -72,14 +70,8 @@ getMode = asks modo
 printFD4 :: MonadFD4 m => String -> m ()
 printFD4 = liftIO . putStrLn
 
-setLastFile :: MonadFD4 m => FilePath -> m ()
-setLastFile filename = modify (\s -> s {lfile = filename , cantDecl = 0})
-
-getLastFile :: MonadFD4 m => m FilePath
-getLastFile = gets lfile
-
 addDecl :: MonadFD4 m => Decl TTerm -> m ()
-addDecl d = modify (\s -> s { glb = d : glb s, cantDecl = cantDecl s + 1 })
+addDecl d = modify (\s -> s { glb = d : glb s })
 
 lookupDecl :: MonadFD4 m => Name -> m (Maybe TTerm)
 lookupDecl nm = do
