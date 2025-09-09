@@ -10,7 +10,7 @@ Stability   : experimental
 
 -}
 
-module Parse (tm, Parse.parse, decl, runP, P, program, declOrTm) where
+module Parse (tm, Parse.parse, decl, runP, P, program) where
 
 import Prelude hiding ( const )
 import Lang hiding (getPos)
@@ -189,11 +189,6 @@ decl = do
 -- | Parser de programas (listas de declaraciones) 
 program :: P [Decl STerm]
 program = many decl
-
--- | Parsea una declaración a un término
--- Útil para las sesiones interactivas
-declOrTm :: P (Either (Decl STerm) STerm)
-declOrTm =  try (Left <$> decl) <|> (Right <$> expr)
 
 -- Corre un parser, chequeando que se pueda consumir toda la entrada
 runP :: P a -> String -> String -> Either ParseError a

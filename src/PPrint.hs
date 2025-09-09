@@ -39,7 +39,9 @@ import Global ( GlEnv(glb) )
 
 freshen :: [Name] -> Name -> Name
 freshen ns n = let cands = n : map (\i -> n ++ show i) [0..] 
-               in head (filter (`notElem` ns) cands)
+               in case filter (`notElem` ns) cands of
+                  (fresh : _) -> fresh
+                  []          -> error "freshen: raro... todos los nombres están usados."
 
 -- | 'openAll' convierte términos locally nameless
 -- a términos fully named abriendo todos las variables de ligadura que va encontrando
