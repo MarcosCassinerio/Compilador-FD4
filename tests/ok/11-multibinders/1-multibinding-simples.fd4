@@ -1,0 +1,6 @@
+let add (x y : Nat) : Nat = x + y
+let sum3 (a b c : Nat) : Nat = a + b + c
+let sum4 (w x y z : Nat) : Nat = w + x + y + z
+
+let apply (f g : Nat -> Nat) (x : Nat) : Nat = f x + g x
+let apply2 (f : Nat -> Nat -> Nat) (x y : Nat) : Nat = f x y

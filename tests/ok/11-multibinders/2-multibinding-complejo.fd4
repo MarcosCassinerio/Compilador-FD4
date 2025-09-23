@@ -1,0 +1,23 @@
+# Multibinders internos
+let test1 : Nat =
+  let f (a b : Nat) : Nat = a + b in
+  let g (x y z : Nat) : Nat = x + y + z in
+  g (f 1 2) (f 3 4) (f 5 6)
+
+# Lambda con multibinders
+let test2 : Nat =
+  (fun (x y : Nat) -> x + y) 10 20
+
+# Muchos lambdas con multibinders
+let test3 : Nat =
+  (fun (a b : Nat) ->
+    (fun (c d : Nat) -> a + b + c + d) (a + 1) (b + 1)
+  ) 5 10
+
+# Multibinders en el medio
+let mixed (x : Nat) (y z : Nat) (w : Nat) : Nat =
+  x + y + z + w
+
+let compose (f g : Nat -> Nat) (x y : Nat) : Nat =
+  let intermediate (a b : Nat) : Nat = f a + g b in
+  intermediate x y
