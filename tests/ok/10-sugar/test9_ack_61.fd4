@@ -1,7 +1,7 @@
 let pred (x : Nat) : Nat = x - 1
 let succ (x : Nat) : Nat = x + 1
 
-let rec ack (m n : Nat) : Nat =
+let rec ack (m : Nat) (n : Nat) : Nat =
     ifz m then succ n
         else ifz n then ack (pred m) 1
             else ack (pred m) (ack m (pred n))

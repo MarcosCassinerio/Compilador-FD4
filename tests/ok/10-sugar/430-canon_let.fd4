@@ -1,6 +1,6 @@
 let f (x:Nat) : Nat = x
 
-let test (x y : Nat) : Nat =
+let test (x : Nat) (y : Nat) : Nat =
   (let z : Nat = f x in z + 1) +
   (let z : Nat = f y in z + 1)
 
