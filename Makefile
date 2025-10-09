@@ -18,7 +18,7 @@ run: build
 	 cabal run
 
 include testing.mk
-test:
+test: build vm
 	$(MAKE) test_all
 
 vm:
