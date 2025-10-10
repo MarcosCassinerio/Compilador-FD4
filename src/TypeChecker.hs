@@ -25,36 +25,43 @@ import Control.Monad ( when )
 -- usando la interfaz de las mónadas @MonadFD4@.
 tc :: MonadFD4 m => Term         -- ^ término a chequear
                  -> [(Name,Ty)]  -- ^ entorno de tipado
-                 -> m TTerm        -- ^ tipo del término
+                 -> m TTerm        -- ^ tipo del término 
+-- V                 
 tc (V p (Bound _)) _ = failPosFD4 p "typecheck: No deberia haber variables Bound"
 tc (V p (Free n)) bs = case lookup n bs of
                            Nothing -> failPosFD4 p $ "Variable no declarada "++ppName n
-                           Just ty -> return (V (p,ty) (Free n)) 
+                           Just ty -> return (V (p, ty) (Free n)) 
 tc (V p (Global n)) bs = case lookup n bs of
                            Nothing -> failPosFD4 p $ "Variable no declarada "++ppName n
-                           Just ty -> return (V (p,ty) (Global n))
-tc (Const p (CNat n)) _ = return (Const (p,NatTy) (CNat n))
+                           Just ty -> return (V (p, ty) (Global n))
+-- Const
+tc (Const p (CNat n)) _ = return (Const (p, NatTy Nothing) (CNat n))
+-- Print
 tc (Print p str t) bs = do 
       tt <- tc t bs
-      expect NatTy tt
-      return (Print (p, NatTy) str tt)
+      expect (NatTy Nothing) tt
+      return (Print (p, NatTy Nothing) str tt)
+-- IfZ
 tc (IfZ p c t t') bs = do
        ttc  <- tc c bs
-       expect NatTy ttc
+       expect (NatTy Nothing) ttc
        tt  <- tc t bs
        tt' <- tc t' bs
        let ty = getTy tt
        expect ty tt'
        return (IfZ (p,ty) ttc tt tt')
+-- Lam
 tc (Lam p v ty t) bs = do
          tt <- tc (open v t) ((v,ty):bs)
-         return (Lam (p, FunTy ty (getTy tt)) v ty (close v tt))
+         return (Lam (p, FunTy ty (getTy tt) Nothing) v ty (close v tt))
+-- App
 tc (App p t u) bs = do
          tt <- tc t bs
          (dom,cod) <- domCod tt
          tu <- tc u bs
          expect dom tu
          return (App (p,cod) tt tu)
+-- Fix
 tc (Fix p f fty x xty t) bs = do
          (dom, cod) <- domCod (V (p,fty) (Free f))
          when (dom /= xty) $ do
@@ -64,17 +71,19 @@ tc (Fix p f fty x xty t) bs = do
          tt' <- tc t' ((x,xty):(f,fty):bs)
          expect cod tt'
          return (Fix (p,fty) f fty x xty (close2 f x tt'))
+-- Let
 tc (Let p v ty def t) bs = do
          tdef <- tc def bs
          expect ty tdef
          tt <- tc (open v t) ((v,ty):bs)
          return (Let (p,getTy tt) v ty tdef (close v tt))
+-- BinaryOp
 tc (BinaryOp p op t u) bs = do
          tt <- tc t bs
-         expect NatTy tt
+         expect (NatTy Nothing) tt
          tu <- tc u bs
-         expect NatTy tu
-         return (BinaryOp (p,NatTy) op tt tu)
+         expect (NatTy Nothing) tu
+         return (BinaryOp (p, NatTy Nothing) op tt tu)
 
 -- | @'typeError' t s@ lanza un error de tipo para el término @t@ 
 typeError :: MonadFD4 m => TTerm   -- ^ término que se está chequeando  
@@ -90,27 +99,32 @@ expect :: MonadFD4 m => Ty    -- ^ tipo esperado
                      -> TTerm
                      -> m TTerm
 expect ty tt = let ty' = getTy tt
-               in if ty == ty' then return tt 
+               in if isSameTy ty ty' then return tt 
                                else typeError tt $ 
               "Tipo esperado: "++ ppTy ty
             ++"\npero se obtuvo: "++ ppTy ty'
+
+isSameTy :: Ty -> Ty -> Bool
+isSameTy (NatTy _) (NatTy _) = True
+isSameTy (FunTy a b _) (FunTy a' b' _) = (isSameTy a a') && (isSameTy b b')
+isSameTy _ _ = False
 
 -- | 'domCod chequea que un tipo sea función
 -- | devuelve un par con el tipo del dominio y el codominio de la función
 domCod :: MonadFD4 m => TTerm -> m (Ty, Ty)
 domCod tt = case getTy tt of
-    FunTy d c -> return (d, c)
-    _         -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (getTy tt)
+    FunTy d c _ -> return (d, c)
+    _           -> typeError tt $ "Se esperaba un tipo función, pero se obtuvo: " ++ ppTy (getTy tt)
 
 -- | 'tcDecl' chequea el tipo de una declaración
 -- y la agrega al entorno de tipado de declaraciones globales
 tcDecl :: MonadFD4 m  => Decl Term -> m (Decl TTerm)
-tcDecl (Decl p n t) = do
+tcDecl (Decl p n ty t) = do
     --chequear si el nombre ya está declarado
     mty <- lookupTy n
     case mty of
         Nothing -> do  --no está declarado 
                   s <- get
                   tt <- tc t (tyEnv s)                 
-                  return (Decl p n tt)
+                  return (Decl p n ty tt)
         Just _  -> failPosFD4 p $ n ++" ya está declarado"
