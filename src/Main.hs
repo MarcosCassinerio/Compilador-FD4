@@ -23,7 +23,7 @@ import Global
 import Errors
 import Lang
 import Parse ( P, program, runP )
-import Elab ( elab )
+import Elab ( elabDecl, elabType )
 import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
@@ -63,7 +63,7 @@ runOrFail c m = do
     Right v -> return v
 
 
-loadFile ::  MonadFD4 m => FilePath -> m [Decl STerm]
+loadFile ::  MonadFD4 m => FilePath -> m [SDecl]
 loadFile f = do
     let filename = reverse(dropWhile isSpace (reverse f))
     x <- liftIO $ catch (readFile filename)
@@ -83,12 +83,20 @@ parseIO filename p x = case runP p x filename of
                   Right r -> return r
 
 evalDecl :: MonadFD4 m => Decl TTerm -> m (Decl TTerm)
-evalDecl (Decl p x e) = do
+evalDecl (Decl p x t e) = do
     e' <- eval e
-    return (Decl p x e')
+    return (Decl p x t e')
 
-handleDecl ::  MonadFD4 m => Decl STerm -> m ()
-handleDecl d = do
+handleDecl ::  MonadFD4 m => SDecl -> m ()
+handleDecl d@(SDType _ _ _) = do tyToGlb d
+      where
+        tyToGlb :: MonadFD4 m => SDecl -> m ()
+        tyToGlb t@(SDType _ n sty) = do ty <- elabType sty
+                                        case ty of
+                                          NatTy _ -> addTy (n, (NatTy (Just n)))
+                                          FunTy t1 t2 _ -> addTy (n, (FunTy t1 t2 (Just n)))
+        tyToGlb _ = failFD4 "Typecheck: No es un tipo"
+handleDecl d@(SDDecl _ _ _ _) = do
         m <- getMode
         case m of
           Typecheck -> do
@@ -100,7 +108,8 @@ handleDecl d = do
               td <- typecheckDecl d
               ed <- evalDecl td
               addDecl ed
-
       where
-        typecheckDecl :: MonadFD4 m => Decl STerm -> m (Decl TTerm)
-        typecheckDecl (Decl p x t) = tcDecl (Decl p x (elab t))
+        typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
+        typecheckDecl decl@(SDDecl _ _ _ _) = do d' <- elabDecl decl
+                                                 tcDecl d'
+        typecheckDecl _ = failFD4 "Typecheck: No es una declaracion"

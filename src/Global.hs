@@ -11,11 +11,14 @@ module Global where
 
 import Lang
 
-newtype GlEnv = GlEnv {glb :: [Decl TTerm]}
+data GlEnv = GlEnv {
+  glb :: [Decl TTerm],
+  glbTy :: [(Name, Ty)] 
+}
 
 -- ^ Entorno de tipado de declaraciones globales
-tyEnv :: GlEnv ->  [(Name,Ty)]
-tyEnv g = map (\(Decl _ n b) -> (n, getTy b))  (glb g)
+tyEnv :: GlEnv -> [(Name, Ty)]
+tyEnv g = map (\(Decl _ n ty b) -> (n, ty))  (glb g)
 
 {-
  Tipo para representar las banderas disponibles en línea de comando.
@@ -30,4 +33,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv  []
+initialEnv = GlEnv [] []
