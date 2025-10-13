@@ -17,8 +17,8 @@ EXTRAFLAGS	:=
 
 # Las reglas a chequear. Se puede deshabilitar toda una familia de tests
 # comentando una de estas líneas.
-CHECK	+= $(patsubst %,%.check_eval,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_cek,$(TESTS))
+# CHECK	+= $(patsubst %,%.check_eval,$(TESTS))
+CHECK	+= $(patsubst %,%.check_cek,$(TESTS))
 # CHECK	+= $(patsubst %,%.check_bc_h,$(TESTS))
 # CHECK	+= $(patsubst %,%.check_bc,$(TESTS))
 # CHECK	+= $(patsubst %,%.check_eval_opt,$(TESTS))
@@ -73,7 +73,7 @@ accept: $(patsubst %,%.accept,$(TESTS))
 
 # Idem CEK
 %.actual_out_cek: % $(EXE)
-	$(Q)$(EXE) $(EXTRAFLAGS) --cek $< > $@
+	$(Q)$(EXE) $(EXTRAFLAGS) --interactiveCEK $< > $@
 
 %.check_cek: %.out %.actual_out_cek
 	$(Q)diff -u $^

@@ -28,18 +28,22 @@ import Eval ( eval )
 import PPrint ( ppDecl )
 import MonadFD4
 import TypeChecker ( tcDecl )
+import CEK ( runCEK )
 
 -- | Parser de banderas
-parseMode :: Parser (Mode,Bool)
-parseMode = (,) <$>
+parseMode :: Parser (Mode, Bool, Bool)
+parseMode = (,,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
+      <|> flag' InteractiveCEK (long "interactiveCEK" <> short 'k' <> help "Ejecutar en forma interactiva con CEK")
+
       )
    <*> pure False
+   <*> switch (long "verbose" <> short 'v' <> help "Mostrar información extra (verbose)")
 
 -- | Parser de opciones general, consiste de un modo y una lista de archivos a procesar
-parseArgs :: Parser (Mode,Bool, [FilePath])
-parseArgs = (\(a,b) c -> (a,b,c)) <$> parseMode <*> many (argument str (metavar "FILES..."))
+parseArgs :: Parser (Mode, Bool, Bool, [FilePath])
+parseArgs = (\(a, b, c) d -> (a, b, c, d)) <$> parseMode <*> many (argument str (metavar "FILES..."))
 
 main :: IO ()
 main = execParser opts >>= go
@@ -49,9 +53,9 @@ main = execParser opts >>= go
      <> progDesc "Compilador de FD4"
      <> header "Compilador de FD4 de la materia Compiladores 2025" )
 
-    go :: (Mode,Bool,[FilePath]) -> IO ()
-    go (m,opt, files) =
-              runOrFail (Conf opt m) $ mapM_ compileFile files
+    go :: (Mode, Bool, Bool, [FilePath]) -> IO ()
+    go (m, opt, verbose, files) =
+              runOrFail (Conf opt m) $ setVerbose verbose >> mapM_ compileFile files
 
 runOrFail :: Conf -> FD4 a -> IO a
 runOrFail c m = do
@@ -87,6 +91,11 @@ evalDecl (Decl p x t e) = do
     e' <- eval e
     return (Decl p x t e')
 
+runCEKDecl :: MonadFD4 m => Decl TTerm -> m (Decl TTerm)
+runCEKDecl (Decl p x t e) = do
+    e' <- runCEK e
+    return $ Decl p x t e'
+
 handleDecl ::  MonadFD4 m => SDecl -> m ()
 handleDecl d@(SDType _ _ _) = do tyToGlb d
       where
@@ -107,6 +116,12 @@ handleDecl d@(SDDecl _ _ _ _) = do
           Eval -> do
               td <- typecheckDecl d
               ed <- evalDecl td
+              addDecl ed
+          InteractiveCEK -> do 
+              td <- typecheckDecl d
+              ed <- runCEKDecl td
+              ppterm <- ppDecl ed
+              printVerbose ppterm
               addDecl ed
       where
         typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)

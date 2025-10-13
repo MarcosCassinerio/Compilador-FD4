@@ -38,6 +38,7 @@ executable compiladores2025
         Parse
         Subst
         TypeChecker
+        CEK
 
     ghc-options: 
         -threaded 
