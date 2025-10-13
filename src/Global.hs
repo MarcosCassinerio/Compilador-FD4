@@ -13,7 +13,8 @@ import Lang
 
 data GlEnv = GlEnv {
   glb :: [Decl TTerm],
-  glbTy :: [(Name, Ty)] 
+  glbTy :: [(Name, Ty)],
+  verbose :: Bool
 }
 
 -- ^ Entorno de tipado de declaraciones globales
@@ -26,6 +27,7 @@ tyEnv g = map (\(Decl _ n ty b) -> (n, ty))  (glb g)
 data Mode =
     Typecheck
   | Eval
+  | InteractiveCEK
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode
@@ -33,4 +35,4 @@ data Conf = Conf {
 
 -- | Valor del estado inicial
 initialEnv :: GlEnv
-initialEnv = GlEnv [] []
+initialEnv = GlEnv [] [] False

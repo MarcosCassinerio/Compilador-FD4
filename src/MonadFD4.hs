@@ -30,6 +30,8 @@ module MonadFD4 (
   addDecl,
   addTy,
   catchErrors,
+  setVerbose,
+  printVerbose,
   MonadFD4,
   module Control.Monad.Except,
   module Control.Monad.State)
@@ -43,6 +45,7 @@ import Control.Monad.State
 import Control.Monad.Except
 import Control.Monad.Reader
 import System.IO
+import Control.Monad ( when )
 
 -- * La clase 'MonadFD4'
 
@@ -109,6 +112,15 @@ catchErrors  :: MonadFD4 m => m a -> m (Maybe a)
 catchErrors c = catchError (Just <$> c)
                            (\e -> liftIO $ hPrint stderr e
                               >> return Nothing)
+
+setVerbose :: MonadFD4 m => Bool -> m ()
+setVerbose b = modify (\s-> s {verbose = b})
+
+printVerbose :: MonadFD4 m => String -> m ()
+printVerbose msg = do
+  s <- get
+  when (verbose s) $
+    liftIO $ putStrLn ("[VERBOSE] " ++ msg)
 
 ----
 -- Importante, no eta-expandir porque GHC no hace una
