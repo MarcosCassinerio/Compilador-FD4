@@ -36,6 +36,8 @@ enum {
 	PRINT    = 13,
 	PRINTN   = 14,
 	JUMP     = 15,
+	CJUMP 	 = 16,
+	TAILCALL = 17
 };
 
 #define quit(...)							\
@@ -192,8 +194,19 @@ void run(code init_c)
 		/* Consumimos un opcode y lo inspeccionamos. */
 		switch(*c++) {
 		case ACCESS: {
-			/* implementame */
-			abort();
+			uint32_t i = *c++;
+			
+			env ee = e;
+            while (i--) {
+                if (!ee)
+                    quit("ACCESS: índice de entorno fuera de rango");
+                ee = ee->next;
+            }
+            /* copiar el valor completo (puede ser entero o clausura) */
+            *s++ = ee->v;
+            break;
+
+			break;
 		}
 
 		case CONST: {
@@ -318,13 +331,17 @@ void run(code init_c)
 		}
 
 		case SHIFT: {
-			/* implementame */
-			abort();
+			value arg = *--s;
+
+			e = env_push(e, arg);
+
+			break;
 		}
 
 		case DROP: {
-			/* implementame */
-			abort();
+			e = e->next;
+
+			break;
 		}
 
 		case PRINTN: {
@@ -337,6 +354,41 @@ void run(code init_c)
 			wchar_t wc;
 			while ((wc = *c++))
 				putwchar(wc);
+
+			break;
+		}
+
+		case JUMP: {
+			int leng = *c++;
+
+			c += leng;
+
+			break;
+		}
+
+		case CJUMP: {
+			int leng = *c++;
+			uint32_t cond = (*--s).i;
+
+			if (cond)
+				c += leng;
+
+			break;
+		}
+
+		case TAILCALL: {
+			/*
+			 * Tail call: similar a CALL, pero no
+			 * apilamos la dirección de retorno.
+			 */
+			value arg = *--s;
+			value fun = *--s;
+
+			/* Cambiamos al entorno de la clausura, agregando arg */
+			e = env_push(fun.clo.clo_env, arg);
+
+			/* Saltamos! */
+			c = fun.clo.clo_body;
 
 			break;
 		}

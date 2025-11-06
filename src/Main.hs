@@ -13,6 +13,7 @@ module Main where
 
 import Control.Monad.Trans
 import Data.Char ( isSpace )
+import Data.Maybe ( catMaybes )
 import Control.Exception ( catch , IOException )
 import System.IO ( hPrint, stderr, hPutStrLn )
 
@@ -29,6 +30,8 @@ import PPrint ( ppDecl )
 import MonadFD4
 import TypeChecker ( tcDecl )
 import CEK ( runCEK )
+import Bytecompile ( bytecompileModule, bcWrite, bcRead, runBC )
+import System.FilePath (dropExtension)
 
 -- | Parser de banderas
 parseMode :: Parser (Mode, Bool, Bool)
@@ -36,7 +39,8 @@ parseMode = (,,) <$>
       (flag' Typecheck ( long "typecheck" <> short 't' <> help "Chequear tipos e imprimir el término")
       <|> flag Eval Eval (long "eval" <> short 'e' <> help "Evaluar programa")
       <|> flag' InteractiveCEK (long "interactiveCEK" <> short 'k' <> help "Ejecutar en forma interactiva con CEK")
-
+      <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina")
+      <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
       )
    <*> pure False
    <*> switch (long "verbose" <> short 'v' <> help "Mostrar información extra (verbose)")
@@ -54,6 +58,8 @@ main = execParser opts >>= go
      <> header "Compilador de FD4 de la materia Compiladores 2025" )
 
     go :: (Mode, Bool, Bool, [FilePath]) -> IO ()
+    go (RunVM, opt, verbose, files) = 
+              runOrFail (Conf opt RunVM) $ mapM_ runVM files
     go (m, opt, verbose, files) =
               runOrFail (Conf opt m) $ setVerbose verbose >> mapM_ compileFile files
 
@@ -79,7 +85,16 @@ loadFile f = do
 compileFile ::  MonadFD4 m => FilePath -> m ()
 compileFile f = do
     decls <- loadFile f
-    mapM_ handleDecl decls
+    m <- getMode
+    case m of
+      ByteCompile -> do decls' <- mapM handleDecl decls
+                        bc <- bytecompileModule (catMaybes decls')
+                        liftIO $ bcWrite bc (dropExtension f ++ ".bc")
+      _ -> mapM_ handleDecl decls
+
+runVM :: MonadFD4 m => FilePath -> m ()
+runVM f = do bc <- liftIO $ bcRead f
+             runBC bc
 
 parseIO ::  MonadFD4 m => String -> P a -> String -> m a
 parseIO filename p x = case runP p x filename of
@@ -96,8 +111,9 @@ runCEKDecl (Decl p x t e) = do
     e' <- runCEK e
     return $ Decl p x t e'
 
-handleDecl ::  MonadFD4 m => SDecl -> m ()
+handleDecl ::  MonadFD4 m => SDecl -> m (Maybe (Decl TTerm))
 handleDecl d@(SDType _ _ _) = do tyToGlb d
+                                 return Nothing
       where
         tyToGlb :: MonadFD4 m => SDecl -> m ()
         tyToGlb t@(SDType _ n sty) = do ty <- elabType sty
@@ -113,16 +129,24 @@ handleDecl d@(SDDecl _ _ _ _) = do
               addDecl td
               ppterm <- ppDecl td
               printFD4 ppterm
+              return Nothing
           Eval -> do
               td <- typecheckDecl d
               ed <- evalDecl td
               addDecl ed
+              return Nothing
           InteractiveCEK -> do 
               td <- typecheckDecl d
               ed <- runCEKDecl td
               ppterm <- ppDecl ed
               printVerbose ppterm
               addDecl ed
+              return Nothing
+          ByteCompile -> do
+              td <- typecheckDecl d
+              addDecl td
+              return $ Just td
+          _ -> failFD4 "handleDecl: modo incorrecto"
       where
         typecheckDecl :: MonadFD4 m => SDecl -> m (Decl TTerm)
         typecheckDecl decl@(SDDecl _ _ _ _) = do d' <- elabDecl decl
