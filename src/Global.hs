@@ -28,6 +28,8 @@ data Mode =
     Typecheck
   | Eval
   | InteractiveCEK
+  | ByteCompile
+  | RunVM
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode
