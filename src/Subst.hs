@@ -36,6 +36,11 @@ varChanger local bound t = go 0 t where
   go n (BinaryOp p op t u) = BinaryOp p op (go n t) (go n u)
   go n (Let p v vty m (Sc1 o)) = Let p v vty (go n m) (Sc1 (go (n+1) o))
 
+shiftBound :: Tm info Var -> Tm info Var
+shiftBound = varChanger 
+   (\_ p n -> V p (Free n)) 
+   (\depth p i -> if i < depth then V p (Bound i) else V p (Bound (i-1)))
+
 -- `open n t` reemplaza la primera variable ligada
 -- en `t` (que debe ser un Scope con una sola variable que 
 -- escapa al término) por el nombre libre `n`.
