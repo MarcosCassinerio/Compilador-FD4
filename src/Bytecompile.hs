@@ -18,7 +18,7 @@ module Bytecompile
 import Lang
 import MonadFD4
 import Common
-import Subst ( close )
+import Subst ( close, shiftBound )
 
 import qualified Data.ByteString.Lazy as BS
 import Data.Binary ( Word32, Binary(put, get), decode, encode )
@@ -109,6 +109,19 @@ showOps (x:xs)           = show x : showOps xs
 showBC :: Bytecode -> String
 showBC = intercalate "; " . showOps
 
+isAccess0 :: TTerm -> Bool
+isAccess0 t' = isAccess0' 0 t'
+  where
+    isAccess0' n (V _ (Bound i)) = i == n
+    isAccess0' n (Lam _ _ _ (Sc1 t)) = isAccess0' (n + 1) t
+    isAccess0' n (App _ t u) = isAccess0' n t || isAccess0' n u
+    isAccess0' n (Print _ _ t) = isAccess0' n t
+    isAccess0' n (BinaryOp _ _ t u) = isAccess0' n t || isAccess0' n u
+    isAccess0' n (Fix _ _ _ _ _ (Sc2 t)) = isAccess0' (n + 2) t
+    isAccess0' n (IfZ _ c t u) = isAccess0' n c || isAccess0' n t || isAccess0' n u
+    isAccess0' n (Let _ _ _ t (Sc1 u)) = isAccess0' n t || isAccess0' (n + 1) u
+    isAccess0' _ _ = False
+
 bcc :: MonadFD4 m => TTerm -> m Bytecode
 bcc (V _ (Bound i)) = return [ACCESS, i]
 bcc (Const _ (CNat n)) = return [CONST, n]
@@ -130,9 +143,12 @@ bcc (IfZ _ c t u) = do bc <- bcc c
                        bt <- bcc t
                        bu <- bcc u
                        return $ bc ++ [CJUMP, 2 + length bt] ++ bt ++ [JUMP, length bu] ++ bu
-bcc (Let _ _ _ t (Sc1 u)) = do bt <- bcc t
-                               bu <- bcc u
-                               return $ bt ++ [SHIFT] ++ bu ++ [DROP]
+bcc (Let _ _ _ t (Sc1 u)) | isAccess0 u = do bt <- bcc t
+                                             bu <- bcc u
+                                             return $ bt ++ [SHIFT] ++ bu ++ [DROP]
+                          | otherwise = do bt <- bcc t
+                                           bu <- bcc (shiftBound u)
+                                           return $ bt ++ [SHIFT, DROP] ++ bu
 bcc t = failFD4 ("bcc: termino desconocido " ++ show t)
 
 bct :: MonadFD4 m => TTerm -> m Bytecode
@@ -144,23 +160,27 @@ bct (IfZ _ c t u) = do bc <- bcc c
                        bt <- bct t
                        bu <- bct u
                        return $ bc ++ [CJUMP, length bt] ++ bt ++ bu
-bct (Let _ _ _ t (Sc1 u)) = do bt <- bcc t
-                               bu <- bct u
-                               return $ bt ++ [SHIFT] ++ bu
+bct (Let _ _ _ t (Sc1 u)) | isAccess0 u = do bt <- bcc t
+                                             bu <- bct u
+                                             return $ bt ++ [SHIFT] ++ bu
+                          | otherwise = do bt <- bcc t
+                                           bu <- bct (shiftBound u)
+                                           return $ bt ++ [SHIFT, DROP] ++ bu
 bct t = do b <- bcc t
            return $ b ++ [RETURN]
 
-bcs :: MonadFD4 m => TTerm -> m Bytecode
-bcs (Let _ _ _ t (Sc1 u)) = do 
-                                bt <- bcc t
-                                bu <- bcs u
-                                return $ bt ++ [SHIFT] ++ bu
-bcs (IfZ _ c t u) = do
-                        bc <- bcc c
-                        bt <- bcs t
-                        bu <- bcs u
-                        return $ bc ++ [CJUMP, 1 + length bt] ++ bt ++ [STOP] ++ bu
-bcs t = bcc t
+bcStart :: MonadFD4 m => TTerm -> m Bytecode
+bcStart (Let _ _ _ t (Sc1 u)) | isAccess0 u = do bt <- bcc t
+                                                 bu <- bcStart u
+                                                 return $ bt ++ [SHIFT] ++ bu
+                              | otherwise = do bt <- bcc t
+                                               bu <- bcStart (shiftBound u)
+                                               return $ bt ++ [SHIFT, DROP] ++ bu
+bcStart (IfZ _ c t u) = do bc <- bcc c
+                           bt <- bcStart t
+                           bu <- bcStart u
+                           return $ bc ++ [CJUMP, 1 + length bt] ++ bt ++ [STOP] ++ bu
+bcStart t = bcc t
 
 -- ord/chr devuelven los codepoints unicode, o en otras palabras
 -- la codificación UTF-32 del caracter.
@@ -191,7 +211,7 @@ declgl2fr (Decl p n ty t) = Decl p n ty (global2free t)
 
 bytecompileModule :: MonadFD4 m => Module -> m Bytecode
 bytecompileModule m = do printFD4 (show m)
-                         b <- bcs (decl2let (map declgl2fr m))
+                         b <- bcStart (decl2let (map declgl2fr m))
                          return $ b ++ [STOP]
 
 -- | Toma un bytecode, lo codifica y lo escribe un archivo
