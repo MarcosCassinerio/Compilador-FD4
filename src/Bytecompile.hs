@@ -210,8 +210,7 @@ declgl2fr :: Decl TTerm -> Decl TTerm
 declgl2fr (Decl p n ty t) = Decl p n ty (global2free t)
 
 bytecompileModule :: MonadFD4 m => Module -> m Bytecode
-bytecompileModule m = do printFD4 (show m)
-                         b <- bcStart (decl2let (map declgl2fr m))
+bytecompileModule m = do b <- bcStart (decl2let (map declgl2fr m))
                          return $ b ++ [STOP]
 
 -- | Toma un bytecode, lo codifica y lo escribe un archivo
