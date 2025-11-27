@@ -11,7 +11,7 @@ TESTS	:= $(shell find $(TESTDIRS) -name '*.fd4' -type f | sort)
 EXE	:= $(shell cabal exec whereis compiladores2025 | awk '{print $$2};')
 VM	:= ./vm/macc
 CC  := gcc
-CFLAGS := -lgc
+CFLAGS := -lgc -Wno-int-conversion -Wno-incompatible-pointer-types
 
 EXTRAFLAGS	:=
 
@@ -19,11 +19,11 @@ EXTRAFLAGS	:=
 # comentando una de estas líneas.
 # CHECK	+= $(patsubst %,%.check_eval,$(TESTS))
 # CHECK	+= $(patsubst %,%.check_cek,$(TESTS))
-CHECK	+= $(patsubst %,%.check_bc_h,$(TESTS))
+# CHECK	+= $(patsubst %,%.check_bc_h,$(TESTS))
 # CHECK	+= $(patsubst %,%.check_bc,$(TESTS))
 # CHECK	+= $(patsubst %,%.check_eval_opt,$(TESTS))
 # CHECK	+= $(patsubst %,%.check_opt,$(TESTS))
-# CHECK	+= $(patsubst %,%.check_cc,$(TESTS))
+CHECK	+= $(patsubst %,%.check_cc,$(TESTS))
 
 # Ejemplo: así se puede apagar un test en particular.
 CHECK	:= $(filter-out tests/ok/00-basicos/401-inf.%,$(CHECK))

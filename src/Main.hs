@@ -32,6 +32,8 @@ import TypeChecker ( tcDecl )
 import CEK ( runCEK )
 import Bytecompile ( bytecompileModule, bcWrite, bcRead, runBC )
 import System.FilePath (dropExtension)
+import ClosureConvert ( runCC )
+import C 
 
 -- | Parser de banderas
 parseMode :: Parser (Mode, Bool, Bool)
@@ -41,6 +43,7 @@ parseMode = (,,) <$>
       <|> flag' InteractiveCEK (long "interactiveCEK" <> short 'k' <> help "Ejecutar en forma interactiva con CEK")
       <|> flag' ByteCompile (long "bytecompile" <> short 'm' <> help "Compilar a la Macchina")
       <|> flag' RunVM (long "runVM" <> short 'r' <> help "Ejecutar bytecode en la Macchina")
+      <|> flag' CC (long "cc" <> short 'c' <> help "Compilar a código C")
       )
    <*> pure False
    <*> switch (long "verbose" <> short 'v' <> help "Mostrar información extra (verbose)")
@@ -90,6 +93,11 @@ compileFile f = do
       ByteCompile -> do decls' <- mapM handleDecl decls
                         bc <- bytecompileModule (catMaybes decls')
                         liftIO $ bcWrite bc (dropExtension f ++ ".bc")
+      CC -> do decls' <- mapM handleDecl decls
+               irs <- return (runCC (catMaybes decls'))
+               ccode <- return (ir2C irs)
+               printVerbose ccode
+               liftIO $ writeFile (dropExtension f ++ ".c") ccode
       _ -> mapM_ handleDecl decls
 
 runVM :: MonadFD4 m => FilePath -> m ()
@@ -143,6 +151,10 @@ handleDecl d@(SDDecl _ _ _ _) = do
               addDecl ed
               return Nothing
           ByteCompile -> do
+              td <- typecheckDecl d
+              addDecl td
+              return $ Just td
+          CC -> do
               td <- typecheckDecl d
               addDecl td
               return $ Just td

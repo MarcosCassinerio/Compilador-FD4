@@ -41,6 +41,7 @@ executable compiladores2025
         Subst
         TypeChecker
         CEK
+        ClosureConvert
 
     ghc-options: 
         -threaded 
