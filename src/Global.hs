@@ -30,6 +30,7 @@ data Mode =
   | InteractiveCEK
   | ByteCompile
   | RunVM
+  | CC
 data Conf = Conf {
     opt :: Bool,          --  ^ True, si estan habilitadas las optimizaciones.
     modo :: Mode
